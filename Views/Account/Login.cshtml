@@ -1,0 +1,64 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Đăng nhập";
+}
+
+<div class="container">
+    <div class="auth-card">
+        <div class="text-center mb-4">
+            <div class="brand-mark mx-auto mb-3" style="width: 48px; height: 48px; font-size: 1.4rem;">
+                <i class="bi bi-ticket-perforated-fill"></i>
+            </div>
+            <h1 class="h4 fw-bold mb-1">Đăng nhập tài khoản</h1>
+            <p class="text-muted small mb-0">Chào mừng bạn đến với nền tảng sự kiện EventTicketingAI</p>
+        </div>
+
+        <form asp-action="Login" method="post" novalidate>
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="ReturnUrl" />
+
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label fw-semibold"></label>
+                <input asp-for="Email" class="form-control form-control-lg fs-6" placeholder="ban@example.com" autocomplete="email" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Password" class="form-label fw-semibold"></label>
+                <input asp-for="Password" class="form-control form-control-lg fs-6" placeholder="Nhập mật khẩu" autocomplete="current-password" />
+                <span asp-validation-for="Password" class="text-danger small"></span>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div class="form-check">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label small text-muted"></label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-2 rounded-3">
+                <i class="bi bi-box-arrow-in-right me-1"></i>Đăng nhập
+            </button>
+        </form>
+
+        <div class="text-center mt-4 pt-3 border-top small">
+            Chưa có tài khoản?
+            <a asp-action="Register" class="fw-semibold text-decoration-none">Đăng ký ngay</a>
+        </div>
+
+        <details class="mt-3 small text-muted bg-light rounded-3 p-3 border">
+            <summary class="fw-semibold cursor-pointer">Tài khoản thử nghiệm có sẵn</summary>
+            <ul class="mb-0 mt-2 ps-3">
+                <li><strong>Admin:</strong> <code>admin@eventticketing.vn</code> / <code>Admin@123</code></li>
+                <li><strong>Organizer:</strong> <code>organizer@eventticketing.vn</code> / <code>Organizer@123</code></li>
+                <li><strong>Attendee:</strong> <code>attendee@eventticketing.vn</code> / <code>Attendee@123</code></li>
+            </ul>
+        </details>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

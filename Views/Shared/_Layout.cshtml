@@ -1,0 +1,188 @@
+﻿@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var userRole = User.GetUserRole();
+    var displayName = User.GetDisplayName();
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - EventTicketingAI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="sticky-top">
+        <nav class="navbar navbar-expand-lg site-navbar py-2">
+            <div class="container">
+                <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" asp-controller="Home" asp-action="Index">
+                    <span class="brand-mark"><i class="bi bi-ticket-perforated-fill"></i></span>
+                    <span>EventTicketing<span class="text-primary">AI</span></span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                        aria-controls="mainNavbar" aria-expanded="false" aria-label="Mở menu điều hướng">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNavbar">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-1 ms-lg-3">
+                        <li class="nav-item">
+                            <a class="nav-link @(currentController == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index">
+                                <i class="bi bi-house-door me-1"></i>Trang chủ
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(currentController == "Event" ? "active" : "")" asp-controller="Event" asp-action="Index">
+                                <i class="bi bi-compass me-1"></i>Khám phá sự kiện
+                            </a>
+                        </li>
+                        @if (isAuthenticated)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(currentController == "Booking" ? "active" : "")" asp-controller="Booking" asp-action="MyOrders">
+                                    <i class="bi bi-ticket-detailed me-1"></i>Vé của tôi
+                                </a>
+                            </li>
+                        }
+                        @if (User.IsInRole(UserRoles.Organizer) || User.IsInRole(UserRoles.Admin))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(currentController == "Organizer" ? "active" : "")" asp-controller="Organizer" asp-action="Index">
+                                    <i class="bi bi-kanban me-1"></i>Kênh Nhà tổ chức
+                                </a>
+                            </li>
+                        }
+                        @if (User.IsInRole(UserRoles.Admin))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(currentController == "Admin" ? "active" : "")" asp-controller="Admin" asp-action="Index">
+                                    <i class="bi bi-shield-check me-1"></i>Quản trị hệ thống
+                                </a>
+                            </li>
+                        }
+                    </ul>
+
+                    <div class="d-flex align-items-center gap-2">
+                        @if (isAuthenticated)
+                        {
+                            <div class="dropdown">
+                                <button class="btn btn-light border dropdown-toggle d-flex align-items-center gap-2 rounded-pill px-3"
+                                        type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-person-circle text-primary"></i>
+                                    <span class="fw-semibold text-truncate" style="max-width: 160px;">@displayName</span>
+                                    <span class="badge @EventDisplayHelper.RoleBadgeClass(userRole) rounded-pill">@EventDisplayHelper.RoleLabel(userRole)</span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm border mt-2">
+                                    <li class="px-3 py-2 border-bottom">
+                                        <div class="fw-semibold small">@displayName</div>
+                                        <div class="text-muted small">@User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value</div>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item py-2" asp-controller="Booking" asp-action="MyOrders">
+                                            <i class="bi bi-ticket-detailed me-2 text-success"></i>Đơn hàng & Vé của tôi
+                                        </a>
+                                    </li>
+                                    @if (User.IsInRole(UserRoles.Organizer) || User.IsInRole(UserRoles.Admin))
+                                    {
+                                        <li>
+                                            <a class="dropdown-item py-2" asp-controller="Organizer" asp-action="Index">
+                                                <i class="bi bi-calendar-plus me-2 text-primary"></i>Quản lý sự kiện của tôi
+                                            </a>
+                                        </li>
+                                    }
+                                    @if (User.IsInRole(UserRoles.Admin))
+                                    {
+                                        <li>
+                                            <a class="dropdown-item py-2" asp-controller="Admin" asp-action="Index">
+                                                <i class="bi bi-shield-lock me-2 text-danger"></i>Bảng điều khiển Admin
+                                            </a>
+                                        </li>
+                                    }
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-controller="Account" asp-action="Logout" method="post" class="px-2">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="dropdown-item text-danger rounded py-2">
+                                                <i class="bi bi-box-arrow-right me-2"></i>Đăng xuất
+                                            </button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        }
+                        else
+                        {
+                            <a class="btn btn-outline-secondary rounded-pill px-3" asp-controller="Account" asp-action="Login">
+                                Đăng nhập
+                            </a>
+                            <a class="btn btn-primary rounded-pill px-3" asp-controller="Account" asp-action="Register">
+                                Đăng ký
+                            </a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main role="main">
+        @if (TempData["SuccessMessage"] is string successMsg)
+        {
+            <div class="container mt-3">
+                <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm border-0" role="alert">
+                    <i class="bi bi-check-circle-fill fs-5"></i>
+                    <div>@successMsg</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            </div>
+        }
+        @if (TempData["ErrorMessage"] is string errorMsg)
+        {
+            <div class="container mt-3">
+                <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm border-0" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                    <div>@errorMsg</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            </div>
+        }
+        @if (TempData["InfoMessage"] is string infoMsg)
+        {
+            <div class="container mt-3">
+                <div class="alert alert-info alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm border-0" role="alert">
+                    <i class="bi bi-info-circle-fill fs-5"></i>
+                    <div>@infoMsg</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            </div>
+        }
+
+        @RenderBody()
+    </main>
+
+    <footer class="site-footer py-4">
+        <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 small">
+            <div>
+                <strong class="text-dark">EventTicketingAI</strong> — Hệ thống quản lý sự kiện & đặt vé thông minh tích hợp AI Agent.
+            </div>
+            <div class="d-flex gap-3">
+                <a class="text-decoration-none text-muted" asp-controller="Event" asp-action="Index">Sự kiện</a>
+                <a class="text-decoration-none text-muted" asp-controller="Home" asp-action="Privacy">Chính sách</a>
+            </div>
+        </div>
+    </footer>
+
+    <partial name="_ChatWidget" />
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/chat-widget.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

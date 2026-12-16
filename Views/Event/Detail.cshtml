@@ -1,0 +1,303 @@
+@model EventDetailViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["CurrentEventId"] = Model.Id.ToString("D");
+    ViewData["CurrentEventTitle"] = Model.Title;
+}
+
+<div class="container py-4">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index" class="text-decoration-none">Trang chủ</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Event" asp-action="Index" class="text-decoration-none">Sự kiện</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@Model.Title</li>
+        </ol>
+    </nav>
+
+    @if (Model.IsPreviewMode)
+    {
+        <div class="alert alert-warning d-flex align-items-center justify-content-between gap-3 border-0 shadow-sm mb-3">
+            <div>
+                <i class="bi bi-eye-fill me-2"></i>
+                <strong>Chế độ xem trước:</strong> Sự kiện hiện đang ở trạng thái
+                <span class="badge @EventDisplayHelper.EventStatusBadgeClass(Model.Status)">@EventDisplayHelper.EventStatusLabel(Model.Status)</span>
+                nên chưa hiển thị công khai với người dùng khác.
+            </div>
+            @if (Model.CanManageEvent)
+            {
+                <a asp-controller="Organizer" asp-action="ManageEvent" asp-route-id="@Model.Id" class="btn btn-sm btn-dark text-nowrap">
+                    Quản lý sự kiện
+                </a>
+            }
+        </div>
+    }
+
+    <div class="event-detail-hero @EventDisplayHelper.CategoryGradientClass(Model.Category) mb-4 shadow-sm">
+        @if (!string.IsNullOrWhiteSpace(Model.BannerUrl))
+        {
+            <img src="@Model.BannerUrl" alt="@Model.Title" onerror="this.style.display='none'" />
+        }
+        <div class="event-detail-hero-overlay">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-white text-dark rounded-pill px-3 py-2">
+                    <i class="bi @EventDisplayHelper.CategoryIcon(Model.Category) text-primary me-1"></i>@EventDisplayHelper.CategoryLabel(Model.Category)
+                </span>
+                <span class="badge @EventDisplayHelper.EventStatusBadgeClass(Model.Status) rounded-pill px-3 py-2">
+                    @EventDisplayHelper.EventStatusLabel(Model.Status)
+                </span>
+            </div>
+            <h1 class="h2 fw-bold mb-2">@Model.Title</h1>
+            <div class="d-flex flex-wrap gap-4 small opacity-90">
+                <span><i class="bi bi-calendar-event me-1"></i>@VietnamTimeHelper.FormatTimeRange(Model.StartTime, Model.EndTime) (UTC+7)</span>
+                <span><i class="bi bi-geo-alt me-1"></i>@Model.VenueName, @Model.City</span>
+                <span><i class="bi bi-building me-1"></i>Tổ chức bởi: <strong>@Model.OrganizerName</strong></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <section class="surface-card p-4 mb-4">
+                <h2 class="h5 fw-bold mb-3"><i class="bi bi-info-circle text-primary me-2"></i>Giới thiệu sự kiện</h2>
+                <div class="text-secondary" style="white-space: pre-line;">@Model.Description</div>
+
+                <hr class="my-4" />
+                <div class="row g-3 small">
+                    <div class="col-md-6">
+                        <div class="text-muted mb-1">Thời gian diễn ra</div>
+                        <div class="fw-semibold">@VietnamTimeHelper.FormatTimeRange(Model.StartTime, Model.EndTime)</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-muted mb-1">Địa điểm chi tiết</div>
+                        <div class="fw-semibold">@Model.VenueName</div>
+                        <div class="text-muted">@Model.VenueAddress</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="surface-card p-4 mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 fw-bold mb-0"><i class="bi bi-ticket-perforated text-primary me-2"></i>Các hạng vé</h2>
+                    <span class="small text-muted">Tổng cộng còn <strong>@Model.TotalAvailableTickets</strong> vé khả dụng</span>
+                </div>
+
+                @if (Model.TicketTypes.Any())
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var tt in Model.TicketTypes)
+                        {
+                            <div class="border rounded-3 p-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <span class="fw-bold">@tt.Name</span>
+                                        <span class="badge @tt.SaleStatusBadgeClass rounded-pill">@tt.SaleStatusLabel</span>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(tt.Description))
+                                    {
+                                        <p class="small text-muted mb-1">@tt.Description</p>
+                                    }
+                                    <div class="text-muted" style="font-size: 0.78rem;">
+                                        <i class="bi bi-clock me-1"></i>Mở bán: @VietnamTimeHelper.FormatDateTime(tt.SaleStartTime) — @VietnamTimeHelper.FormatDateTime(tt.SaleEndTime)
+                                    </div>
+                                </div>
+                                <div class="text-md-end text-nowrap">
+                                    <div class="fs-5 fw-bold text-primary">@EventDisplayHelper.FormatVnd(tt.Price)</div>
+                                    <div class="small text-muted">Còn <strong>@tt.AvailableQuantity</strong> / @tt.TotalQuantity vé</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="text-muted small">Nhà tổ chức chưa cấu hình hạng vé cho sự kiện này.</div>
+                }
+            </section>
+
+            @if (Model.EventFaqs.Any() || Model.PlatformFaqs.Any())
+            {
+                <section class="surface-card p-4">
+                    <h2 class="h5 fw-bold mb-3"><i class="bi bi-question-circle text-primary me-2"></i>Câu hỏi thường gặp (FAQ)</h2>
+                    @{
+                        var combinedFaqs = Model.EventFaqs.Concat(Model.PlatformFaqs).ToList();
+                    }
+                    <div class="accordion accordion-flush" id="eventFaqAccordion">
+                        @for (var i = 0; i < combinedFaqs.Count; i++)
+                        {
+                            var faq = combinedFaqs[i];
+                            <div class="accordion-item border rounded-3 mb-2 overflow-hidden">
+                                <h3 class="accordion-header">
+                                    <button class="accordion-button @(i == 0 ? "" : "collapsed") fw-semibold small" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#evFaq_@i">
+                                        <span class="badge @(faq.IsEventSpecific ? "badge-soft-primary" : "badge-soft-secondary") me-2">
+                                            @(faq.IsEventSpecific ? "Riêng sự kiện" : EventDisplayHelper.FaqCategoryLabel(faq.Category))
+                                        </span>
+                                        @faq.Question
+                                    </button>
+                                </h3>
+                                <div id="evFaq_@i" class="accordion-collapse collapse @(i == 0 ? "show" : "")" data-bs-parent="#eventFaqAccordion">
+                                    <div class="accordion-body text-muted small">@faq.Answer</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+
+        <div class="col-lg-4">
+            <aside class="surface-card p-4 sticky-top" style="top: 84px;">
+                <div class="text-muted small mb-1">Giá vé chỉ từ</div>
+                <div class="fs-3 fw-bold text-primary mb-3">
+                    @(Model.MinPrice.HasValue ? EventDisplayHelper.FormatVnd(Model.MinPrice.Value) : "Chưa có giá")
+                </div>
+
+                <ul class="list-unstyled small text-muted d-flex flex-column gap-2 mb-4">
+                    <li><i class="bi bi-check-circle-fill text-success me-2"></i>Vé điện tử QR bảo mật HMAC-SHA256</li>
+                    <li><i class="bi bi-check-circle-fill text-success me-2"></i>Giữ chỗ an toàn 15 phút chống bán trùng</li>
+                    <li><i class="bi bi-ticket-detailed-fill text-primary me-2"></i>Còn <strong>@Model.TotalAvailableTickets</strong> vé khả dụng</li>
+                </ul>
+
+                @if (User.Identity?.IsAuthenticated != true)
+                {
+                    <a asp-controller="Account" asp-action="Login"
+                       asp-route-returnUrl="@Url.Action("Detail", "Event", new { slug = Model.Slug })"
+                       class="btn btn-primary w-100 py-2 rounded-3 mb-2">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>Đăng nhập để đặt vé
+                    </a>
+                }
+                else if (Model.Status == EventStatuses.Published && Model.TicketTypes.Any(t => t.IsOnSale))
+                {
+                    <form asp-controller="Booking" asp-action="Reserve" method="post" id="reserveBookingForm">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="EventId" value="@Model.Id" />
+                        <input type="hidden" name="EventSlug" value="@Model.Slug" />
+
+                        <div class="mb-3">
+                            <div class="small fw-bold mb-2">Chọn số lượng vé (tối đa 10 vé/đơn)</div>
+                            @{
+                                var onSaleIndex = 0;
+                            }
+                            <div class="d-flex flex-column gap-2">
+                                @foreach (var tt in Model.TicketTypes.Where(t => t.IsOnSale))
+                                {
+                                    var maxSelectable = Math.Min(10, tt.AvailableQuantity);
+                                    <div class="border rounded-3 p-2 d-flex justify-content-between align-items-center gap-2 bg-light">
+                                        <div class="small">
+                                            <div class="fw-semibold">@tt.Name</div>
+                                            <div class="text-primary fw-bold">@EventDisplayHelper.FormatVnd(tt.Price)</div>
+                                            <div class="text-muted" style="font-size: 0.72rem;">Còn @tt.AvailableQuantity vé</div>
+                                        </div>
+                                        <div style="width: 82px;">
+                                            <input type="hidden" name="Items[@onSaleIndex].TicketTypeId" value="@tt.Id" />
+                                            <input type="number"
+                                                   name="Items[@onSaleIndex].Quantity"
+                                                   value="0"
+                                                   min="0"
+                                                   max="@maxSelectable"
+                                                   data-price="@tt.Price"
+                                                   class="form-control form-control-sm text-center ticket-qty-input" />
+                                        </div>
+                                    </div>
+                                    onSaleIndex++;
+                                }
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="voucherCodeInput" class="form-label small fw-semibold mb-1">Mã giảm giá (nếu có)</label>
+                            <input type="text" id="voucherCodeInput" name="VoucherCode"
+                                   class="form-control form-control-sm text-uppercase"
+                                   placeholder="VD: WELCOME10" maxlength="50" />
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center small bg-light rounded-3 p-2 border mb-3">
+                            <span>Tạm tính (<strong id="selectedTicketCount">0</strong> vé)</span>
+                            <strong class="text-primary fs-6" id="selectedSubTotal">0 ₫</strong>
+                        </div>
+
+                        <div id="reserveValidationMsg" class="text-danger small mb-2 d-none"></div>
+
+                        <button type="submit" id="btnReserveSubmit" class="btn btn-primary w-100 py-2 rounded-3 mb-2" disabled>
+                            <i class="bi bi-bag-check me-1"></i>Đặt vé & Giữ chỗ 15 phút
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-secondary w-100 py-2 rounded-3" disabled>
+                        Hiện chưa mở bán vé
+                    </button>
+                }
+
+                @if (Model.CanManageEvent)
+                {
+                    <hr />
+                    <a asp-controller="Organizer" asp-action="ManageEvent" asp-route-id="@Model.Id"
+                       class="btn btn-outline-primary w-100">
+                        <i class="bi bi-sliders me-1"></i>Quản lý sự kiện này
+                    </a>
+                }
+            </aside>
+        </div>
+    </div>
+
+    @if (Model.RelatedEvents.Any())
+    {
+        <section class="mt-5">
+            <h2 class="h5 fw-bold mb-3">Sự kiện tương tự bạn có thể thích</h2>
+            <div class="row g-4">
+                @foreach (var ev in Model.RelatedEvents)
+                {
+                    <div class="col-md-4">
+                        <partial name="_EventCard" model="ev" />
+                    </div>
+                }
+            </div>
+        </section>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const inputs = document.querySelectorAll(".ticket-qty-input");
+            if (!inputs.length) return;
+
+            const countEl = document.getElementById("selectedTicketCount");
+            const totalEl = document.getElementById("selectedSubTotal");
+            const submitBtn = document.getElementById("btnReserveSubmit");
+            const msgEl = document.getElementById("reserveValidationMsg");
+
+            function updateSummary() {
+                let totalQty = 0;
+                let subTotal = 0;
+
+                inputs.forEach(function (inp) {
+                    const qty = Math.max(0, parseInt(inp.value || "0", 10) || 0);
+                    const price = parseFloat(inp.getAttribute("data-price") || "0") || 0;
+                    totalQty += qty;
+                    subTotal += qty * price;
+                });
+
+                countEl.textContent = totalQty;
+                totalEl.textContent = subTotal.toLocaleString("vi-VN") + " ₫";
+
+                if (totalQty > 10) {
+                    msgEl.textContent = "Mỗi đơn hàng chỉ được đặt tối đa 10 vé.";
+                    msgEl.classList.remove("d-none");
+                    submitBtn.disabled = true;
+                } else {
+                    msgEl.classList.add("d-none");
+                    submitBtn.disabled = totalQty === 0;
+                }
+            }
+
+            inputs.forEach(function (inp) {
+                inp.addEventListener("input", updateSummary);
+                inp.addEventListener("change", updateSummary);
+            });
+            updateSummary();
+        })();
+    </script>
+}

@@ -1,0 +1,114 @@
+@model EventListViewModel
+@{
+    ViewData["Title"] = "Khám phá sự kiện";
+}
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Khám phá sự kiện</h1>
+            <p class="text-muted small mb-0">Tìm thấy <strong>@Model.TotalCount</strong> sự kiện phù hợp.</p>
+        </div>
+        @if (User.IsInRole(UserRoles.Organizer) || User.IsInRole(UserRoles.Admin))
+        {
+            <a asp-controller="Organizer" asp-action="CreateEvent" class="btn btn-primary rounded-pill px-3">
+                <i class="bi bi-plus-lg me-1"></i>Tạo sự kiện mới
+            </a>
+        }
+    </div>
+
+    <form method="get" asp-action="Index" class="surface-card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Từ khóa</label>
+                <input type="text" name="keyword" value="@Model.Keyword" class="form-control" placeholder="Tên sự kiện, địa điểm..." />
+            </div>
+            <div class="col-md-4 col-lg-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Thành phố</label>
+                <select name="city" class="form-select">
+                    <option value="">Tất cả</option>
+                    @foreach (var c in Model.AvailableCities)
+                    {
+                        <option value="@c" selected="@(Model.City == c)">@c</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 col-lg-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Thể loại</label>
+                <select name="category" class="form-select">
+                    <option value="">Tất cả</option>
+                    @foreach (var cat in EventDisplayHelper.AllCategories)
+                    {
+                        <option value="@cat" selected="@(Model.Category == cat)">@EventDisplayHelper.CategoryLabel(cat)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 col-lg-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Giá tối đa (₫)</label>
+                <input type="number" name="maxPrice" value="@Model.MaxPrice" min="0" step="50000" class="form-control" placeholder="VD: 500000" />
+            </div>
+            <div class="col-md-4 col-lg-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Sắp xếp</label>
+                <select name="sortBy" class="form-select">
+                    <option value="soonest" selected="@(Model.SortBy == "soonest")">Sắp diễn ra nhất</option>
+                    <option value="price_asc" selected="@(Model.SortBy == "price_asc")">Giá tăng dần</option>
+                    <option value="price_desc" selected="@(Model.SortBy == "price_desc")">Giá giảm dần</option>
+                    <option value="newest" selected="@(Model.SortBy == "newest")">Diễn ra muộn nhất</option>
+                </select>
+            </div>
+            <div class="col-md-4 col-lg-1 d-grid">
+                <button type="submit" class="btn btn-primary">Lọc</button>
+            </div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Model.Keyword) || !string.IsNullOrWhiteSpace(Model.City) || !string.IsNullOrWhiteSpace(Model.Category) || Model.MaxPrice.HasValue)
+        {
+            <div class="mt-2 pt-2 border-top d-flex justify-content-end">
+                <a asp-action="Index" class="small text-decoration-none text-muted">
+                    <i class="bi bi-x-circle me-1"></i>Xóa bộ lọc
+                </a>
+            </div>
+        }
+    </form>
+
+    @if (Model.Events.Any())
+    {
+        <div class="row g-4">
+            @foreach (var ev in Model.Events)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <partial name="_EventCard" model="ev" />
+                </div>
+            }
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav aria-label="Phân trang sự kiện" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    @for (var p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : "")">
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-keyword="@Model.Keyword"
+                               asp-route-city="@Model.City"
+                               asp-route-category="@Model.Category"
+                               asp-route-maxPrice="@Model.MaxPrice"
+                               asp-route-sortBy="@Model.SortBy"
+                               asp-route-page="@p">@p</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+    }
+    else
+    {
+        <div class="empty-state">
+            <i class="bi bi-search d-block mb-2"></i>
+            <h2 class="h5 fw-bold">Không tìm thấy sự kiện phù hợp</h2>
+            <p class="text-muted mb-3">Hãy thử nới lỏng điều kiện lọc hoặc đổi từ khóa tìm kiếm.</p>
+            <a asp-action="Index" class="btn btn-outline-primary">Xem tất cả sự kiện</a>
+        </div>
+    }
+</div>

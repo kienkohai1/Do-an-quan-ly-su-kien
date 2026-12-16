@@ -1,0 +1,139 @@
+﻿@model HomeIndexViewModel
+@{
+    ViewData["Title"] = "Khám phá & Đặt vé sự kiện";
+}
+
+<section class="hero-banner py-5">
+    <div class="container py-lg-3">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-8 mx-auto text-center">
+                <span class="badge badge-soft-primary rounded-pill px-3 py-2 mb-3">
+                    <i class="bi bi-stars me-1"></i>Nền tảng sự kiện & đặt vé thông minh
+                </span>
+                <h1 class="display-5 fw-extrabold mb-3" style="letter-spacing: -0.02em;">
+                    Tìm kiếm sự kiện yêu thích, đặt vé nhanh chóng & an toàn
+                </h1>
+                <p class="lead text-muted mb-4">
+                    Hàng loạt đêm nhạc, workshop công nghệ, hội nghị, giải chạy và triển lãm nghệ thuật đang mở bán trên toàn quốc.
+                </p>
+
+                <form asp-controller="Event" asp-action="Index" method="get" class="hero-search-card p-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-5">
+                            <div class="input-group">
+                                <span class="input-group-text bg-transparent border-end-0 text-muted">
+                                    <i class="bi bi-search"></i>
+                                </span>
+                                <input type="text" name="keyword" class="form-control border-start-0"
+                                       placeholder="Tên sự kiện, nghệ sĩ, địa điểm..." />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <select name="city" class="form-select">
+                                <option value="">Tất cả thành phố</option>
+                                @foreach (var c in Model.AvailableCities)
+                                {
+                                    <option value="@c">@c</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <select name="category" class="form-select">
+                                <option value="">Thể loại</option>
+                                @foreach (var cat in EventDisplayHelper.AllCategories)
+                                {
+                                    <option value="@cat">@EventDisplayHelper.CategoryLabel(cat)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-2 d-grid">
+                            <button type="submit" class="btn btn-primary py-2">Tìm kiếm</button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+                    @foreach (var cat in EventDisplayHelper.AllCategories)
+                    {
+                        <a asp-controller="Event" asp-action="Index" asp-route-category="@cat"
+                           class="btn btn-sm btn-light border rounded-pill px-3">
+                            <i class="bi @EventDisplayHelper.CategoryIcon(cat) text-primary me-1"></i>@EventDisplayHelper.CategoryLabel(cat)
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="container py-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+        <div>
+            <h2 class="h4 fw-bold mb-1">Sự kiện nổi bật sắp diễn ra</h2>
+            <p class="text-muted small mb-0">Hiện có <strong>@Model.TotalPublishedEvents</strong> sự kiện đang công khai mở bán.</p>
+        </div>
+        <a asp-controller="Event" asp-action="Index" class="btn btn-soft-primary rounded-pill px-3">
+            Xem tất cả <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+    </div>
+
+    @if (Model.FeaturedEvents.Any())
+    {
+        <div class="row g-4">
+            @foreach (var ev in Model.FeaturedEvents)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <partial name="_EventCard" model="ev" />
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="empty-state">
+            <i class="bi bi-calendar-x d-block mb-2"></i>
+            <h3 class="h5 fw-bold">Chưa có sự kiện nào được công khai</h3>
+            <p class="text-muted mb-3">Hãy quay lại sau hoặc đăng nhập với tài khoản Nhà tổ chức để tạo sự kiện đầu tiên.</p>
+            <a asp-controller="Account" asp-action="Login" class="btn btn-primary">Đăng nhập</a>
+        </div>
+    }
+</section>
+
+@if (Model.PlatformFaqs.Any())
+{
+    <section class="container pb-5">
+        <div class="surface-card p-4 p-lg-5">
+            <div class="row g-4 align-items-start">
+                <div class="col-lg-4">
+                    <span class="badge badge-soft-info rounded-pill px-3 py-2 mb-2">Hỗ trợ & Chính sách</span>
+                    <h2 class="h4 fw-bold mb-2">Câu hỏi thường gặp</h2>
+                    <p class="text-muted small mb-0">
+                        Các quy định chung về giữ chỗ 15 phút, check-in vé điện tử QR, xuất hóa đơn VAT và hoàn vé.
+                    </p>
+                </div>
+                <div class="col-lg-8">
+                    <div class="accordion accordion-flush" id="homeFaqAccordion">
+                        @for (var i = 0; i < Model.PlatformFaqs.Count; i++)
+                        {
+                            var faq = Model.PlatformFaqs[i];
+                            <div class="accordion-item border rounded-3 mb-2 overflow-hidden">
+                                <h3 class="accordion-header">
+                                    <button class="accordion-button @(i == 0 ? "" : "collapsed") fw-semibold" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#homeFaq_@i">
+                                        <span class="badge badge-soft-secondary me-2">@EventDisplayHelper.FaqCategoryLabel(faq.Category)</span>
+                                        @faq.Question
+                                    </button>
+                                </h3>
+                                <div id="homeFaq_@i" class="accordion-collapse collapse @(i == 0 ? "show" : "")" data-bs-parent="#homeFaqAccordion">
+                                    <div class="accordion-body text-muted small">
+                                        @faq.Answer
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+}

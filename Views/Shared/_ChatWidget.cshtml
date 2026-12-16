@@ -1,0 +1,88 @@
+@{
+    var currentEventId = ViewData["CurrentEventId"]?.ToString();
+    var currentEventTitle = ViewData["CurrentEventTitle"]?.ToString();
+    var userScopeKey = User.Identity?.IsAuthenticated == true
+        ? (User.GetUserId()?.ToString("D") ?? "auth")
+        : "guest";
+}
+
+<div id="chatWidgetRoot"
+     data-endpoint="@Url.Action("Send", "ChatProxy")"
+     data-current-event-id="@currentEventId"
+     data-current-event-title="@currentEventTitle"
+     data-user-scope="@userScopeKey">
+
+    <button type="button"
+            id="chatWidgetToggle"
+            class="chat-fab shadow-lg"
+            aria-label="Mở trợ lý AI hỗ trợ sự kiện"
+            aria-expanded="false"
+            aria-controls="chatWidgetPanel">
+        <i class="bi bi-chat-dots-fill fs-4"></i>
+        <span class="chat-fab-label d-none d-sm-inline">Trợ lý AI</span>
+    </button>
+
+    <section id="chatWidgetPanel"
+             class="chat-panel shadow-lg d-none"
+             role="dialog"
+             aria-label="Trợ lý sự kiện AI">
+        <header class="chat-header">
+            <div class="d-flex align-items-center gap-2">
+                <span class="chat-avatar"><i class="bi bi-stars"></i></span>
+                <div>
+                    <div class="fw-bold small lh-sm">Trợ lý sự kiện AI</div>
+                    <div class="opacity-75" style="font-size: 0.72rem;">Tìm sự kiện, kiểm tra vé &amp; hỗ trợ CSKH</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-1">
+                <button type="button" id="chatNewSessionBtn" class="btn btn-sm chat-header-btn" title="Cuộc trò chuyện mới" aria-label="Bắt đầu cuộc trò chuyện mới">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>
+                <button type="button" id="chatCloseBtn" class="btn btn-sm chat-header-btn" title="Đóng" aria-label="Đóng khung chat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+        </header>
+
+        @if (!string.IsNullOrWhiteSpace(currentEventId) && !string.IsNullOrWhiteSpace(currentEventTitle))
+        {
+            <div class="chat-context-strip">
+                <i class="bi bi-pin-angle-fill text-primary me-1"></i>
+                <span>Đang xem: <strong class="text-truncate d-inline-block align-bottom" style="max-width: 260px;">@currentEventTitle</strong></span>
+            </div>
+        }
+
+        <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+
+        <div id="chatQuickChips" class="chat-chips-bar">
+            @if (!string.IsNullOrWhiteSpace(currentEventId))
+            {
+                <button type="button" class="chat-chip" data-prompt="Sự kiện này còn những hạng vé nào và giá bao nhiêu?">
+                    Sự kiện này còn vé nào?
+                </button>
+            }
+            <button type="button" class="chat-chip" data-prompt="Ở Hà Nội có đêm nhạc acoustic nào dưới 500k không?">
+                Nhạc acoustic Hà Nội &lt; 500k
+            </button>
+            <button type="button" class="chat-chip" data-prompt="Chính sách hoàn vé và giữ chỗ như thế nào?">
+                Chính sách hoàn vé
+            </button>
+            <button type="button" class="chat-chip" data-prompt="Xem giúp tôi các đơn hàng gần đây của tôi.">
+                Đơn hàng của tôi
+            </button>
+        </div>
+
+        <form id="chatWidgetForm" class="chat-input-bar">
+            @Html.AntiForgeryToken()
+            <textarea id="chatMessageInput"
+                      class="form-control chat-textarea"
+                      rows="1"
+                      maxlength="1500"
+                      placeholder="Hỏi về sự kiện, giá vé, đơn hàng..."
+                      aria-label="Nội dung tin nhắn"></textarea>
+            <button type="submit" id="chatSendBtn" class="btn btn-primary chat-send-btn" aria-label="Gửi tin nhắn">
+                <i class="bi bi-send-fill"></i>
+            </button>
+        </form>
+    </section>
+</div>
