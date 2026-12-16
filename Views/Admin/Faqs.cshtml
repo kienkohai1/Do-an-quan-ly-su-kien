@@ -1,0 +1,71 @@
+@model AdminFaqsViewModel
+@{
+    ViewData["Title"] = "Quản trị - FAQ chính sách chung";
+}
+
+<div class="container py-4">
+    <partial name="_AdminNav" />
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="surface-card p-4">
+                <h2 class="h6 fw-bold mb-3">FAQ Chính sách chung toàn sàn (@Model.GlobalFaqs.Count)</h2>
+                @if (Model.GlobalFaqs.Any())
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var faq in Model.GlobalFaqs)
+                        {
+                            <div class="border rounded-3 p-3">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <div>
+                                        <span class="badge badge-soft-info me-1">@EventDisplayHelper.FaqCategoryLabel(faq.Category)</span>
+                                        <strong class="small">@faq.Question</strong>
+                                    </div>
+                                    <div class="text-nowrap">
+                                        <a asp-action="EditGlobalFaq" asp-route-id="@faq.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
+                                        <form asp-action="DeleteGlobalFaq" asp-route-id="@faq.Id" method="post" class="d-inline"
+                                              onsubmit="return confirm('Xóa FAQ chính sách chung này?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                                        </form>
+                                    </div>
+                                </div>
+                                <div class="small text-muted" style="white-space: pre-line;">@faq.Answer</div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="text-muted small">Chưa có FAQ chung nào.</div>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <form asp-action="AddGlobalFaq" method="post" class="surface-card p-4">
+                @Html.AntiForgeryToken()
+                <h2 class="h6 fw-bold mb-3"><i class="bi bi-plus-circle text-primary me-1"></i>Thêm FAQ chính sách chung</h2>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Danh mục</label>
+                    <select name="Category" class="form-select form-select-sm">
+                        @foreach (var cat in EventDisplayHelper.FaqCategories)
+                        {
+                            <option value="@cat">@EventDisplayHelper.FaqCategoryLabel(cat)</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Câu hỏi *</label>
+                    <input name="Question" class="form-control form-control-sm" required maxlength="500" placeholder="Nhập câu hỏi chính sách..." />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Câu trả lời *</label>
+                    <textarea name="Answer" rows="5" class="form-control form-control-sm" required placeholder="Nội dung quy định chi tiết (dùng cho cả trang web và RAG AI)..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm w-100 py-2">Thêm FAQ chung</button>
+            </form>
+        </div>
+    </div>
+</div>

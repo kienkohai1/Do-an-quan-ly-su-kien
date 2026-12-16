@@ -1,0 +1,113 @@
+@model AdminVouchersViewModel
+@{
+    ViewData["Title"] = "Quản trị - Voucher toàn sàn";
+}
+
+<div class="container py-4">
+    <partial name="_AdminNav" />
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="surface-card overflow-hidden">
+                <div class="p-3 border-bottom fw-bold">Mã giảm giá áp dụng toàn sàn (@Model.GlobalVouchers.Count)</div>
+                @if (Model.GlobalVouchers.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-modern mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Mã</th>
+                                    <th>Mức giảm</th>
+                                    <th class="text-center">Đã dùng</th>
+                                    <th>Hiệu lực</th>
+                                    <th>Trạng thái</th>
+                                    <th class="text-end">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var v in Model.GlobalVouchers)
+                                {
+                                    <tr>
+                                        <td><code class="fw-bold fs-6">@v.Code</code></td>
+                                        <td class="fw-semibold">
+                                            @(v.DiscountType == DiscountTypes.Percent ? $"{v.DiscountValue:0.##}%" : EventDisplayHelper.FormatVnd(v.DiscountValue))
+                                        </td>
+                                        <td class="text-center small">@v.UsedCount / @v.MaxUsage</td>
+                                        <td class="small text-muted text-nowrap">
+                                            @VietnamTimeHelper.FormatDate(v.ValidFrom) → @VietnamTimeHelper.FormatDate(v.ValidTo)
+                                        </td>
+                                        <td>
+                                            <span class="badge @(v.IsActive ? "badge-soft-success" : "badge-soft-secondary") rounded-pill">
+                                                @(v.IsActive ? "Kích hoạt" : "Tạm tắt")
+                                            </span>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <form asp-action="ToggleGlobalVoucher" asp-route-id="@v.Id" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary">@(v.IsActive ? "Tắt" : "Bật")</button>
+                                            </form>
+                                            @if (v.UsedCount == 0)
+                                            {
+                                                <form asp-action="DeleteGlobalVoucher" asp-route-id="@v.Id" method="post" class="d-inline"
+                                                      onsubmit="return confirm('Xóa voucher toàn sàn này?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                                                </form>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="p-4 text-center text-muted small">Chưa có voucher toàn sàn nào.</div>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <form asp-action="AddGlobalVoucher" method="post" class="surface-card p-4">
+                @Html.AntiForgeryToken()
+                <h2 class="h6 fw-bold mb-3"><i class="bi bi-tag text-primary me-1"></i>Tạo Voucher toàn sàn</h2>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Mã Voucher *</label>
+                    <input name="Code" class="form-control form-control-sm text-uppercase" required maxlength="50" placeholder="VD: SUMMER2026" />
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Loại giảm *</label>
+                        <select name="DiscountType" class="form-select form-select-sm">
+                            <option value="@DiscountTypes.Percent">Phần trăm (%)</option>
+                            <option value="@DiscountTypes.FixedAmount">Số tiền (VNĐ)</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Giá trị *</label>
+                        <input name="DiscountValue" type="number" min="1" step="0.01" value="10" required class="form-control form-control-sm" />
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Số lượt tối đa *</label>
+                    <input name="MaxUsage" type="number" min="1" value="100" required class="form-control form-control-sm" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Hiệu lực từ (UTC+7)</label>
+                    <input name="ValidFromLocal" type="datetime-local" value="@Model.NewVoucher.ValidFromLocal.ToString("yyyy-MM-ddTHH:mm")" required class="form-control form-control-sm" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Hiệu lực đến (UTC+7)</label>
+                    <input name="ValidToLocal" type="datetime-local" value="@Model.NewVoucher.ValidToLocal.ToString("yyyy-MM-ddTHH:mm")" required class="form-control form-control-sm" />
+                </div>
+                <div class="form-check mb-3">
+                    <input type="checkbox" name="IsActive" value="true" checked class="form-check-input" id="globalVoucherActive" />
+                    <label class="form-check-label small" for="globalVoucherActive">Kích hoạt ngay</label>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm w-100 py-2">Tạo Voucher toàn sàn</button>
+            </form>
+        </div>
+    </div>
+</div>

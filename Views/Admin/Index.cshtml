@@ -1,0 +1,160 @@
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Quản trị - Duyệt sự kiện";
+}
+
+<div class="container py-4">
+    <partial name="_AdminNav" />
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+                <div class="stat-icon badge-soft-warning"><i class="bi bi-hourglass-split"></i></div>
+                <div>
+                    <div class="text-muted small">Sự kiện chờ duyệt</div>
+                    <div class="h4 fw-bold mb-0">@Model.PendingEventsCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+                <div class="stat-icon badge-soft-success"><i class="bi bi-broadcast"></i></div>
+                <div>
+                    <div class="text-muted small">Đang công khai</div>
+                    <div class="h4 fw-bold mb-0">@Model.PublishedEventsCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+                <div class="stat-icon badge-soft-primary"><i class="bi bi-people"></i></div>
+                <div>
+                    <div class="text-muted small">Tổng tài khoản</div>
+                    <div class="h4 fw-bold mb-0">@Model.TotalUsersCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+                <div class="stat-icon badge-soft-info"><i class="bi bi-book"></i></div>
+                <div>
+                    <div class="text-muted small">FAQ toàn sàn</div>
+                    <div class="h4 fw-bold mb-0">@Model.GlobalFaqsCount</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form method="get" asp-action="Index" class="surface-card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold text-muted mb-1">Tìm kiếm</label>
+                <input type="text" name="keyword" value="@Model.Keyword" class="form-control form-control-sm" placeholder="Tên sự kiện, thành phố, tên/email nhà tổ chức..." />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Trạng thái</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="@EventStatuses.Pending" selected="@(Model.StatusFilter == EventStatuses.Pending)">Chờ duyệt (Pending)</option>
+                    <option value="@EventStatuses.Published" selected="@(Model.StatusFilter == EventStatuses.Published)">Đã công khai (Published)</option>
+                    <option value="@EventStatuses.Draft" selected="@(Model.StatusFilter == EventStatuses.Draft)">Bản nháp (Draft)</option>
+                    <option value="@EventStatuses.Rejected" selected="@(Model.StatusFilter == EventStatuses.Rejected)">Bị từ chối (Rejected)</option>
+                    <option value="@EventStatuses.Cancelled" selected="@(Model.StatusFilter == EventStatuses.Cancelled)">Đã hủy (Cancelled)</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Lọc</button>
+                <a asp-action="Index" class="btn btn-light border btn-sm">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    @if (Model.Events.Any())
+    {
+        <div class="surface-card overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-hover table-modern mb-0">
+                    <thead>
+                        <tr>
+                            <th>Sự kiện</th>
+                            <th>Nhà tổ chức</th>
+                            <th>Thời gian</th>
+                            <th class="text-center">Hạng vé</th>
+                            <th>Trạng thái</th>
+                            <th class="text-end">Kiểm duyệt</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ev in Model.Events)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">@ev.Title</div>
+                                    <div class="small text-muted">@EventDisplayHelper.CategoryLabel(ev.Category) · @ev.City</div>
+                                </td>
+                                <td>
+                                    <div class="small fw-semibold">@ev.OrganizerName</div>
+                                    <div class="small text-muted">@ev.OrganizerEmail</div>
+                                </td>
+                                <td class="small text-nowrap">@VietnamTimeHelper.FormatDateTime(ev.StartTime)</td>
+                                <td class="text-center small text-nowrap">
+                                    <strong>@ev.TicketTypeCount</strong> hạng
+                                    <div class="text-muted" style="font-size: 0.74rem;">@ev.SoldQuantity / @ev.TotalQuantity vé</div>
+                                </td>
+                                <td>
+                                    <span class="badge @EventDisplayHelper.EventStatusBadgeClass(ev.Status) rounded-pill px-2 py-1">
+                                        @EventDisplayHelper.EventStatusLabel(ev.Status)
+                                    </span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-controller="Event" asp-action="Detail" asp-route-slug="@ev.Slug" target="_blank"
+                                       class="btn btn-sm btn-outline-secondary" title="Xem chi tiết">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+
+                                    @if (ev.Status == EventStatuses.Pending || ev.Status == EventStatuses.Rejected || ev.Status == EventStatuses.Draft)
+                                    {
+                                        <form asp-action="ApproveEvent" asp-route-id="@ev.Id" asp-route-returnStatus="@Model.StatusFilter" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-success">
+                                                <i class="bi bi-check-lg me-1"></i>Duyệt
+                                            </button>
+                                        </form>
+                                    }
+
+                                    @if (ev.Status == EventStatuses.Pending || ev.Status == EventStatuses.Published)
+                                    {
+                                        <form asp-action="RejectEvent" asp-route-id="@ev.Id" asp-route-returnStatus="@Model.StatusFilter" method="post" class="d-inline"
+                                              onsubmit="return confirm('Từ chối sự kiện này?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Từ chối</button>
+                                        </form>
+                                    }
+
+                                    @if (ev.Status != EventStatuses.Cancelled)
+                                    {
+                                        <form asp-action="CancelEvent" asp-route-id="@ev.Id" asp-route-returnStatus="@Model.StatusFilter" method="post" class="d-inline"
+                                              onsubmit="return confirm('Hủy hoàn toàn sự kiện này?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-dark" title="Hủy sự kiện">
+                                                <i class="bi bi-x-octagon"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="empty-state">
+            <i class="bi bi-inbox d-block mb-2"></i>
+            <h2 class="h5 fw-bold">Không có sự kiện nào phù hợp</h2>
+            <p class="text-muted mb-0">Tất cả yêu cầu kiểm duyệt đã được xử lý hoặc thử thay đổi bộ lọc.</p>
+        </div>
+    }
+</div>

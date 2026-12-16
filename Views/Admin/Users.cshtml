@@ -1,0 +1,104 @@
+@model AdminUsersViewModel
+@{
+    ViewData["Title"] = "Quản trị - Tài khoản & Phân quyền";
+}
+
+<div class="container py-4">
+    <partial name="_AdminNav" />
+
+    <form method="get" asp-action="Users" class="surface-card p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold text-muted mb-1">Tìm theo tên hoặc email</label>
+                <input type="text" name="keyword" value="@Model.Keyword" class="form-control form-control-sm" placeholder="Nhập tên hoặc email..." />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Vai trò</label>
+                <select name="role" class="form-select form-select-sm">
+                    <option value="">Tất cả vai trò</option>
+                    <option value="@UserRoles.Attendee" selected="@(Model.RoleFilter == UserRoles.Attendee)">Người tham dự (Attendee)</option>
+                    <option value="@UserRoles.Organizer" selected="@(Model.RoleFilter == UserRoles.Organizer)">Nhà tổ chức (Organizer)</option>
+                    <option value="@UserRoles.Admin" selected="@(Model.RoleFilter == UserRoles.Admin)">Quản trị viên (Admin)</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Lọc</button>
+                <a asp-action="Users" class="btn btn-light border btn-sm">Đặt lại</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="surface-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover table-modern mb-0">
+                <thead>
+                    <tr>
+                        <th>Tài khoản</th>
+                        <th>Vai trò hiện tại</th>
+                        <th>Trạng thái</th>
+                        <th class="text-center">Hoạt động</th>
+                        <th>Ngày tạo</th>
+                        <th class="text-end">Cấp quyền & Khóa</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in Model.Users)
+                    {
+                        var isSelf = u.Id == Model.CurrentAdminId;
+                        <tr>
+                            <td>
+                                <div class="fw-bold">
+                                    @u.FullName
+                                    @if (isSelf)
+                                    {
+                                        <span class="badge bg-secondary ms-1">Bạn</span>
+                                    }
+                                </div>
+                                <div class="small text-muted">@u.Email @(!string.IsNullOrWhiteSpace(u.PhoneNumber) ? $"· {u.PhoneNumber}" : "")</div>
+                            </td>
+                            <td>
+                                <span class="badge @EventDisplayHelper.RoleBadgeClass(u.Role) rounded-pill px-2 py-1">
+                                    @EventDisplayHelper.RoleLabel(u.Role)
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge @(u.IsActive ? "badge-soft-success" : "badge-soft-danger") rounded-pill">
+                                    @(u.IsActive ? "Hoạt động" : "Đã khóa")
+                                </span>
+                            </td>
+                            <td class="text-center small text-muted text-nowrap">
+                                @u.OrganizedEventCount sự kiện · @u.OrderCount đơn
+                            </td>
+                            <td class="small text-muted text-nowrap">@VietnamTimeHelper.FormatDate(u.CreatedAt)</td>
+                            <td class="text-end text-nowrap">
+                                @if (!isSelf)
+                                {
+                                    <form asp-action="UpdateUserRole" asp-route-id="@u.Id" method="post" class="d-inline-flex align-items-center gap-1">
+                                        @Html.AntiForgeryToken()
+                                        <select name="role" class="form-select form-select-sm" style="width: auto;">
+                                            <option value="@UserRoles.Attendee" selected="@(u.Role == UserRoles.Attendee)">Attendee</option>
+                                            <option value="@UserRoles.Organizer" selected="@(u.Role == UserRoles.Organizer)">Organizer</option>
+                                            <option value="@UserRoles.Admin" selected="@(u.Role == UserRoles.Admin)">Admin</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">Cập nhật</button>
+                                    </form>
+
+                                    <form asp-action="ToggleUserActive" asp-route-id="@u.Id" method="post" class="d-inline ms-1">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")">
+                                            @(u.IsActive ? "Khóa" : "Mở khóa")
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="small text-muted">Tài khoản hiện tại</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
