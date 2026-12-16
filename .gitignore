@@ -1,0 +1,11 @@
+# .NET build artifacts
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Local caches & temporary files
+*.pyc
+.pytest_cache/
+~$*.docx
