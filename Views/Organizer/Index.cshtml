@@ -1,0 +1,147 @@
+@model OrganizerDashboardViewModel
+@{
+    ViewData["Title"] = "Kênh Nhà tổ chức";
+}
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Kênh Nhà tổ chức</h1>
+            <p class="text-muted small mb-0">Quản lý sự kiện, cấu hình hạng vé, mã giảm giá và FAQ riêng của bạn.</p>
+        </div>
+        <a asp-action="CreateEvent" class="btn btn-primary rounded-pill px-4">
+            <i class="bi bi-plus-circle me-1"></i>Tạo sự kiện mới
+        </a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+                <div class="stat-icon badge-soft-primary"><i class="bi bi-calendar-event"></i></div>
+                <div>
+                    <div class="text-muted small">Tổng sự kiện</div>
+                    <div class="h4 fw-bold mb-0">@Model.TotalEvents</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+                <div class="stat-icon badge-soft-success"><i class="bi bi-broadcast"></i></div>
+                <div>
+                    <div class="text-muted small">Đang công khai</div>
+                    <div class="h4 fw-bold mb-0">@Model.PublishedEvents</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+                <div class="stat-icon badge-soft-warning"><i class="bi bi-hourglass-split"></i></div>
+                <div>
+                    <div class="text-muted small">Chờ Admin duyệt</div>
+                    <div class="h4 fw-bold mb-0">@Model.PendingEvents</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="stat-card d-flex align-items-center gap-3">
+                <div class="stat-icon badge-soft-info"><i class="bi bi-cash-stack"></i></div>
+                <div>
+                    <div class="text-muted small">Doanh thu (@Model.TotalTicketsSold vé)</div>
+                    <div class="h5 fw-bold mb-0">@($"{Model.TotalRevenue:N0} ₫")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @{
+            var statuses = new (string? Value, string Label)[]
+            {
+                (null, "Tất cả"),
+                (EventStatuses.Published, "Đã công khai"),
+                (EventStatuses.Pending, "Chờ duyệt"),
+                (EventStatuses.Draft, "Bản nháp"),
+                (EventStatuses.Rejected, "Bị từ chối"),
+                (EventStatuses.Cancelled, "Đã hủy")
+            };
+        }
+        @foreach (var st in statuses)
+        {
+            var active = string.Equals(Model.StatusFilter, st.Value, StringComparison.Ordinal);
+            <a asp-action="Index" asp-route-status="@st.Value"
+               class="btn btn-sm rounded-pill px-3 @(active ? "btn-primary" : "btn-light border")">
+                @st.Label
+            </a>
+        }
+    </div>
+
+    @if (Model.Events.Any())
+    {
+        <div class="surface-card overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-hover table-modern mb-0">
+                    <thead>
+                        <tr>
+                            <th>Sự kiện</th>
+                            <th>Thời gian</th>
+                            <th>Trạng thái</th>
+                            <th class="text-center">Vé (Bán / Tổng)</th>
+                            <th class="text-end">Doanh thu</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ev in Model.Events)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">@ev.Title</div>
+                                    <div class="small text-muted">
+                                        @EventDisplayHelper.CategoryLabel(ev.Category) · @ev.City · @ev.TicketTypeCount hạng vé
+                                    </div>
+                                </td>
+                                <td class="small text-nowrap">@VietnamTimeHelper.FormatDateTime(ev.StartTime)</td>
+                                <td>
+                                    <span class="badge @EventDisplayHelper.EventStatusBadgeClass(ev.Status) rounded-pill px-2 py-1">
+                                        @EventDisplayHelper.EventStatusLabel(ev.Status)
+                                    </span>
+                                </td>
+                                <td class="text-center small">
+                                    <strong>@ev.SoldQuantity</strong> / @ev.TotalQuantity
+                                    @if (ev.ReservedQuantity > 0)
+                                    {
+                                        <span class="text-muted">(+@ev.ReservedQuantity giữ chỗ)</span>
+                                    }
+                                </td>
+                                <td class="text-end fw-semibold text-nowrap">@($"{ev.Revenue:N0} ₫")</td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-action="ManageEvent" asp-route-id="@ev.Id" class="btn btn-sm btn-soft-primary">
+                                        <i class="bi bi-sliders me-1"></i>Quản lý
+                                    </a>
+                                    @if (ev.Status != EventStatuses.Cancelled)
+                                    {
+                                        <a asp-action="EditEvent" asp-route-id="@ev.Id" class="btn btn-sm btn-outline-secondary" title="Sửa thông tin">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                    }
+                                    <a asp-controller="Event" asp-action="Detail" asp-route-slug="@ev.Slug" class="btn btn-sm btn-outline-secondary" title="Xem trang sự kiện" target="_blank">
+                                        <i class="bi bi-box-arrow-up-right"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="empty-state">
+            <i class="bi bi-calendar-plus d-block mb-2"></i>
+            <h2 class="h5 fw-bold">Chưa có sự kiện nào trong mục này</h2>
+            <p class="text-muted mb-3">Hãy bắt đầu tạo sự kiện mới và thiết lập các hạng vé hấp dẫn.</p>
+            <a asp-action="CreateEvent" class="btn btn-primary">Tạo sự kiện đầu tiên</a>
+        </div>
+    }
+</div>

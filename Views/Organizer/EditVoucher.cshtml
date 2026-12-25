@@ -1,0 +1,79 @@
+@model VoucherFormViewModel
+@{
+    ViewData["Title"] = "Chỉnh sửa mã giảm giá";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h1 class="h4 fw-bold mb-1">Chỉnh sửa mã giảm giá</h1>
+                    <p class="text-muted small mb-0">Sự kiện: <strong>@Model.EventTitle</strong></p>
+                </div>
+                <a asp-action="ManageEvent" asp-route-id="@Model.EventId" asp-route-tab="vouchers" class="btn btn-outline-secondary btn-sm">Quay lại</a>
+            </div>
+
+            <form asp-action="EditVoucher" asp-route-id="@Model.Id" method="post" class="surface-card p-4">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Code" class="form-label fw-semibold"></label>
+                    <input asp-for="Code" class="form-control text-uppercase" />
+                    <span asp-validation-for="Code" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="DiscountType" class="form-label fw-semibold"></label>
+                        <select asp-for="DiscountType" class="form-select">
+                            <option value="@DiscountTypes.Percent">Phần trăm (%)</option>
+                            <option value="@DiscountTypes.FixedAmount">Số tiền cố định (VNĐ)</option>
+                        </select>
+                        <span asp-validation-for="DiscountType" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="DiscountValue" class="form-label fw-semibold"></label>
+                        <input asp-for="DiscountValue" type="number" step="0.01" class="form-control" />
+                        <span asp-validation-for="DiscountValue" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="MaxUsage" class="form-label fw-semibold"></label>
+                    <input asp-for="MaxUsage" type="number" min="@Math.Max(1, Model.UsedCount)" class="form-control" />
+                    <div class="form-text">Đã sử dụng: @Model.UsedCount lượt</div>
+                    <span asp-validation-for="MaxUsage" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="ValidFromLocal" class="form-label fw-semibold"></label>
+                        <input asp-for="ValidFromLocal" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
+                        <span asp-validation-for="ValidFromLocal" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ValidToLocal" class="form-label fw-semibold"></label>
+                        <input asp-for="ValidToLocal" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
+                        <span asp-validation-for="ValidToLocal" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="form-check mb-4">
+                    <input asp-for="IsActive" class="form-check-input" />
+                    <label asp-for="IsActive" class="form-check-label fw-semibold"></label>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-action="ManageEvent" asp-route-id="@Model.EventId" asp-route-tab="vouchers" class="btn btn-light border">Hủy</a>
+                    <button type="submit" class="btn btn-primary px-4">Lưu thay đổi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

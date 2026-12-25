@@ -1,0 +1,393 @@
+@model OrganizerManageEventViewModel
+@{
+    ViewData["Title"] = $"Quản lý: {Model.Title}";
+}
+
+<div class="container py-4">
+    <div class="mb-3">
+        <a asp-action="Index" class="text-decoration-none small text-muted">
+            <i class="bi bi-arrow-left me-1"></i>Quay lại danh sách sự kiện của tôi
+        </a>
+    </div>
+
+    <div class="surface-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="badge @EventDisplayHelper.EventStatusBadgeClass(Model.Status) rounded-pill px-3 py-2">
+                        @EventDisplayHelper.EventStatusLabel(Model.Status)
+                    </span>
+                    <span class="badge badge-soft-primary rounded-pill px-3 py-2">
+                        @EventDisplayHelper.CategoryLabel(Model.Category)
+                    </span>
+                </div>
+                <h1 class="h3 fw-bold mb-1">@Model.Title</h1>
+                <div class="text-muted small d-flex flex-wrap gap-3">
+                    <span><i class="bi bi-calendar3 me-1"></i>@VietnamTimeHelper.FormatTimeRange(Model.StartTime, Model.EndTime)</span>
+                    <span><i class="bi bi-geo-alt me-1"></i>@Model.VenueName, @Model.City</span>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-action="CheckIn" asp-route-id="@Model.Id" class="btn btn-primary btn-sm">
+                    <i class="bi bi-qr-code-scan me-1"></i>Quét QR Check-in
+                </a>
+                <a asp-action="EventOrders" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-receipt me-1"></i>Đơn hàng & Hoàn vé
+                </a>
+                <a asp-controller="Event" asp-action="Detail" asp-route-slug="@Model.Slug" target="_blank" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-eye me-1"></i>Xem trang
+                </a>
+                @if (Model.Status != EventStatuses.Cancelled)
+                {
+                    <a asp-action="EditEvent" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-pencil me-1"></i>Sửa thông tin
+                    </a>
+                }
+                @if (Model.Status == EventStatuses.Draft || Model.Status == EventStatuses.Rejected)
+                {
+                    <form asp-action="SubmitForApproval" asp-route-id="@Model.Id" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-success btn-sm">
+                            <i class="bi bi-send-check me-1"></i>Gửi duyệt
+                        </button>
+                    </form>
+                }
+                @if (Model.Status != EventStatuses.Cancelled)
+                {
+                    <form asp-action="CancelEvent" asp-route-id="@Model.Id" method="post" class="d-inline"
+                          onsubmit="return confirm('Bạn có chắc muốn hủy sự kiện này? Sự kiện sẽ không còn mở bán công khai.');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                            <i class="bi bi-x-octagon me-1"></i>Hủy sự kiện
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        <div class="row g-3 mt-3 pt-3 border-top text-center text-md-start">
+            <div class="col-6 col-md-3">
+                <div class="small text-muted">Tổng vé cấu hình</div>
+                <div class="h5 fw-bold mb-0">@Model.TotalQuantity</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="small text-muted">Đã bán / Giữ chỗ</div>
+                <div class="h5 fw-bold mb-0">@Model.SoldQuantity <span class="small text-muted fw-normal">(+@Model.ReservedQuantity giữ)</span></div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="small text-muted">Còn lại khả dụng</div>
+                <div class="h5 fw-bold text-success mb-0">@Math.Max(0, Model.TotalQuantity - Model.SoldQuantity - Model.ReservedQuantity)</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="small text-muted">Doanh thu (đã thanh toán)</div>
+                <div class="h5 fw-bold text-primary mb-0">@($"{Model.Revenue:N0} ₫")</div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-pills dashboard-nav gap-2 mb-4">
+        <li class="nav-item">
+            <a class="nav-link @(Model.ActiveTab == "tickets" ? "active" : "")"
+               asp-action="ManageEvent" asp-route-id="@Model.Id" asp-route-tab="tickets">
+                <i class="bi bi-ticket-perforated me-1"></i>Hạng vé (@Model.TicketTypes.Count)
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(Model.ActiveTab == "vouchers" ? "active" : "")"
+               asp-action="ManageEvent" asp-route-id="@Model.Id" asp-route-tab="vouchers">
+                <i class="bi bi-tag me-1"></i>Mã giảm giá (@Model.Vouchers.Count)
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(Model.ActiveTab == "faqs" ? "active" : "")"
+               asp-action="ManageEvent" asp-route-id="@Model.Id" asp-route-tab="faqs">
+                <i class="bi bi-question-circle me-1"></i>FAQ sự kiện (@Model.Faqs.Count)
+            </a>
+        </li>
+    </ul>
+
+    @if (Model.ActiveTab == "tickets")
+    {
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="surface-card overflow-hidden">
+                    <div class="p-3 border-bottom fw-bold">Danh sách hạng vé</div>
+                    @if (Model.TicketTypes.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-modern mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Hạng vé</th>
+                                        <th class="text-end">Giá vé</th>
+                                        <th class="text-center">Tồn kho</th>
+                                        <th>Thời gian bán</th>
+                                        <th class="text-end">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var tt in Model.TicketTypes)
+                                    {
+                                        var canDelete = tt.SoldQuantity == 0 && tt.ReservedQuantity == 0;
+                                        <tr>
+                                            <td>
+                                                <div class="fw-semibold">@tt.Name</div>
+                                                @if (!string.IsNullOrWhiteSpace(tt.Description))
+                                                {
+                                                    <div class="small text-muted">@tt.Description</div>
+                                                }
+                                            </td>
+                                            <td class="text-end fw-bold text-primary text-nowrap">@EventDisplayHelper.FormatVnd(tt.Price)</td>
+                                            <td class="text-center small text-nowrap">
+                                                <span class="badge badge-soft-success">Còn @tt.AvailableQuantity</span>
+                                                <div class="text-muted" style="font-size:0.75rem;">Bán @tt.SoldQuantity / Tổng @tt.TotalQuantity</div>
+                                            </td>
+                                            <td class="small text-muted text-nowrap">
+                                                <div>Từ: @VietnamTimeHelper.FormatDateTime(tt.SaleStartTime)</div>
+                                                <div>Đến: @VietnamTimeHelper.FormatDateTime(tt.SaleEndTime)</div>
+                                            </td>
+                                            <td class="text-end text-nowrap">
+                                                <a asp-action="EditTicketType" asp-route-id="@tt.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
+                                                @if (canDelete)
+                                                {
+                                                    <form asp-action="DeleteTicketType" asp-route-id="@tt.Id" method="post" class="d-inline"
+                                                          onsubmit="return confirm('Xóa hạng vé này?');">
+                                                        @Html.AntiForgeryToken()
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                                                    </form>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled
+                                                            title="Không thể xóa hạng vé đã phát sinh bán hoặc giữ chỗ (SPEC 7.4)">Xóa</button>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="p-4 text-center text-muted small">
+                            Chưa có hạng vé nào. Hãy tạo ít nhất 01 hạng vé ở form bên phải.
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <form asp-action="AddTicketType" method="post" class="surface-card p-4">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="EventId" value="@Model.Id" />
+                    <h2 class="h6 fw-bold mb-3"><i class="bi bi-plus-circle text-primary me-1"></i>Thêm hạng vé mới</h2>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Tên hạng vé *</label>
+                        <input name="Name" class="form-control form-control-sm" required maxlength="100" placeholder="Early Bird, Standard, VIP..." />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Mô tả quyền lợi</label>
+                        <textarea name="Description" rows="2" class="form-control form-control-sm" maxlength="500" placeholder="Vị trí ngồi, quà tặng đi kèm..."></textarea>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Giá vé (VNĐ) *</label>
+                            <input name="Price" type="number" min="0" step="1000" value="200000" required class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Số lượng *</label>
+                            <input name="TotalQuantity" type="number" min="1" value="50" required class="form-control form-control-sm" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Bắt đầu mở bán (UTC+7)</label>
+                        <input name="SaleStartTimeLocal" type="datetime-local" value="@Model.NewTicketType.SaleStartTimeLocal.ToString("yyyy-MM-ddTHH:mm")" required class="form-control form-control-sm" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Kết thúc mở bán (UTC+7)</label>
+                        <input name="SaleEndTimeLocal" type="datetime-local" value="@Model.NewTicketType.SaleEndTimeLocal.ToString("yyyy-MM-ddTHH:mm")" required class="form-control form-control-sm" />
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 py-2">Thêm hạng vé</button>
+                </form>
+            </div>
+        </div>
+    }
+    else if (Model.ActiveTab == "vouchers")
+    {
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="surface-card overflow-hidden">
+                    <div class="p-3 border-bottom fw-bold">Mã giảm giá riêng của sự kiện</div>
+                    @if (Model.Vouchers.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-modern mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Mã</th>
+                                        <th>Mức giảm</th>
+                                        <th class="text-center">Lượt dùng</th>
+                                        <th>Hiệu lực</th>
+                                        <th>Trạng thái</th>
+                                        <th class="text-end">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var v in Model.Vouchers)
+                                    {
+                                        <tr>
+                                            <td><code class="fw-bold fs-6">@v.Code</code></td>
+                                            <td class="fw-semibold">
+                                                @(v.DiscountType == DiscountTypes.Percent ? $"{v.DiscountValue:0.##}%" : EventDisplayHelper.FormatVnd(v.DiscountValue))
+                                            </td>
+                                            <td class="text-center small">@v.UsedCount / @v.MaxUsage</td>
+                                            <td class="small text-muted text-nowrap">
+                                                <div>@VietnamTimeHelper.FormatDate(v.ValidFrom) → @VietnamTimeHelper.FormatDate(v.ValidTo)</div>
+                                            </td>
+                                            <td>
+                                                <span class="badge @(v.IsActive ? "badge-soft-success" : "badge-soft-secondary") rounded-pill">
+                                                    @(v.IsActive ? "Kích hoạt" : "Tạm tắt")
+                                                </span>
+                                            </td>
+                                            <td class="text-end text-nowrap">
+                                                <a asp-action="EditVoucher" asp-route-id="@v.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
+                                                <form asp-action="ToggleVoucher" asp-route-id="@v.Id" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="btn btn-sm btn-outline-secondary">@(v.IsActive ? "Tắt" : "Bật")</button>
+                                                </form>
+                                                @if (v.UsedCount == 0)
+                                                {
+                                                    <form asp-action="DeleteVoucher" asp-route-id="@v.Id" method="post" class="d-inline"
+                                                          onsubmit="return confirm('Xóa mã giảm giá này?');">
+                                                        @Html.AntiForgeryToken()
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                                                    </form>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="p-4 text-center text-muted small">Sự kiện này chưa có mã giảm giá riêng.</div>
+                    }
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <form asp-action="AddVoucher" method="post" class="surface-card p-4">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="EventId" value="@Model.Id" />
+                    <h2 class="h6 fw-bold mb-3"><i class="bi bi-tag text-primary me-1"></i>Tạo mã giảm giá</h2>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Mã Voucher *</label>
+                        <input name="Code" class="form-control form-control-sm text-uppercase" required maxlength="50" placeholder="VD: EARLY2026" />
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Loại giảm *</label>
+                            <select name="DiscountType" class="form-select form-select-sm">
+                                <option value="@DiscountTypes.Percent">Phần trăm (%)</option>
+                                <option value="@DiscountTypes.FixedAmount">Số tiền (VNĐ)</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Giá trị *</label>
+                            <input name="DiscountValue" type="number" min="1" step="0.01" value="10" required class="form-control form-control-sm" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Số lượt tối đa *</label>
+                        <input name="MaxUsage" type="number" min="1" value="50" required class="form-control form-control-sm" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Hiệu lực từ (UTC+7)</label>
+                        <input name="ValidFromLocal" type="datetime-local" value="@Model.NewVoucher.ValidFromLocal.ToString("yyyy-MM-ddTHH:mm")" required class="form-control form-control-sm" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Hiệu lực đến (UTC+7)</label>
+                        <input name="ValidToLocal" type="datetime-local" value="@Model.NewVoucher.ValidToLocal.ToString("yyyy-MM-ddTHH:mm")" required class="form-control form-control-sm" />
+                    </div>
+                    <div class="form-check mb-3">
+                        <input type="checkbox" name="IsActive" value="true" checked class="form-check-input" id="newVoucherActive" />
+                        <label class="form-check-label small" for="newVoucherActive">Kích hoạt ngay</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 py-2">Tạo Voucher</button>
+                </form>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="surface-card p-4">
+                    <h2 class="h6 fw-bold mb-3">Danh sách FAQ riêng của sự kiện</h2>
+                    @if (Model.Faqs.Any())
+                    {
+                        <div class="d-flex flex-column gap-3">
+                            @foreach (var faq in Model.Faqs)
+                            {
+                                <div class="border rounded-3 p-3">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                        <div>
+                                            <span class="badge badge-soft-primary me-1">@EventDisplayHelper.FaqCategoryLabel(faq.Category)</span>
+                                            <strong class="small">@faq.Question</strong>
+                                        </div>
+                                        <div class="text-nowrap">
+                                            <a asp-action="EditFaq" asp-route-id="@faq.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
+                                            <form asp-action="DeleteFaq" asp-route-id="@faq.Id" method="post" class="d-inline"
+                                                  onsubmit="return confirm('Xóa câu hỏi FAQ này?');">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                    <div class="small text-muted" style="white-space: pre-line;">@faq.Answer</div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-muted small">Chưa có FAQ riêng cho sự kiện này. Thêm FAQ sẽ giúp cả khán giả và trợ lý AI giải đáp chính xác hơn.</div>
+                    }
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <form asp-action="AddFaq" method="post" class="surface-card p-4">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="EventId" value="@Model.Id" />
+                    <h2 class="h6 fw-bold mb-3"><i class="bi bi-question-circle text-primary me-1"></i>Thêm FAQ sự kiện</h2>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Danh mục</label>
+                        <select name="Category" class="form-select form-select-sm">
+                            @foreach (var cat in EventDisplayHelper.FaqCategories)
+                            {
+                                <option value="@cat">@EventDisplayHelper.FaqCategoryLabel(cat)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Câu hỏi *</label>
+                        <input name="Question" class="form-control form-control-sm" required maxlength="500" placeholder="VD: Có chỗ gửi xe máy không?" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Câu trả lời *</label>
+                        <textarea name="Answer" rows="4" class="form-control form-control-sm" required placeholder="Nhập câu trả lời chi tiết..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 py-2">Thêm FAQ</button>
+                </form>
+            </div>
+        </div>
+    }
+</div>

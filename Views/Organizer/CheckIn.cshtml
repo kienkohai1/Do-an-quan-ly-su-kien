@@ -1,0 +1,259 @@
+@model OrganizerCheckInViewModel
+@{
+    ViewData["Title"] = $"Check-in QR: {Model.EventTitle}";
+    var percent = Model.TotalSoldTickets > 0
+        ? (int)Math.Round(Model.CheckedInTickets * 100.0 / Model.TotalSoldTickets)
+        : 0;
+}
+
+<div class="container py-4">
+    <div class="mb-3 d-flex justify-content-between align-items-center">
+        <a asp-action="ManageEvent" asp-route-id="@Model.EventId" class="text-decoration-none small text-muted">
+            <i class="bi bi-arrow-left me-1"></i>Quay lại quản lý sự kiện
+        </a>
+        <a asp-action="EventOrders" asp-route-id="@Model.EventId" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-receipt me-1"></i>Xem đơn hàng sự kiện
+        </a>
+    </div>
+
+    <div class="surface-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div>
+                <h1 class="h4 fw-bold mb-1"><i class="bi bi-qr-code-scan text-primary me-2"></i>Cổng Check-in QR</h1>
+                <div class="text-muted small">
+                    <strong>@Model.EventTitle</strong> · @Model.VenueName · @VietnamTimeHelper.FormatDateTime(Model.StartTime)
+                </div>
+            </div>
+            <div class="text-end">
+                <div class="small text-muted">Tiến độ check-in</div>
+                <div class="h4 fw-bold text-primary mb-0">
+                    <span id="checkedInCountEl">@Model.CheckedInTickets</span> / <span id="totalSoldEl">@Model.TotalSoldTickets</span> vé
+                </div>
+            </div>
+        </div>
+        <div class="progress" style="height: 10px;">
+            <div id="checkInProgressBar" class="progress-bar bg-success" role="progressbar" style="width: @percent%"></div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="surface-card p-4 mb-4">
+                <h2 class="h6 fw-bold mb-3"><i class="bi bi-camera me-2 text-primary"></i>Quét mã QR bằng Camera</h2>
+
+                <div id="qrReader" class="border rounded-3 overflow-hidden bg-light mb-3" style="min-height: 240px;"></div>
+                <div class="d-flex gap-2 mb-3">
+                    <button type="button" id="btnStartCamera" class="btn btn-primary btn-sm">
+                        <i class="bi bi-camera-video me-1"></i>Bật Camera quét
+                    </button>
+                    <button type="button" id="btnStopCamera" class="btn btn-outline-secondary btn-sm" disabled>
+                        <i class="bi bi-stop-circle me-1"></i>Tạm dừng Camera
+                    </button>
+                </div>
+                <div id="cameraStatusMsg" class="small text-muted"></div>
+
+                <hr class="my-4" />
+
+                <h2 class="h6 fw-bold mb-2"><i class="bi bi-keyboard me-2 text-primary"></i>Hoặc nhập / dán chuỗi mã QR thủ công</h2>
+                <form id="manualCheckInForm" class="d-flex gap-2">
+                    @Html.AntiForgeryToken()
+                    <input type="text" id="qrPayloadInput" class="form-control form-control-sm font-monospace"
+                           placeholder="TKT-XXXXXXXXXXXX|event-guid|hmac-signature" autocomplete="off" required />
+                    <button type="submit" id="btnManualSubmit" class="btn btn-success btn-sm text-nowrap px-3">
+                        <i class="bi bi-check2-circle me-1"></i>Check-in
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div id="checkInResultBox" class="alert d-none border-0 shadow-sm mb-4" role="alert">
+                <div class="d-flex align-items-start gap-2">
+                    <i id="resultIcon" class="bi fs-4"></i>
+                    <div>
+                        <div id="resultMessage" class="fw-bold"></div>
+                        <div id="resultMeta" class="small mt-1"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="surface-card p-4">
+                <h2 class="h6 fw-bold mb-3"><i class="bi bi-clock-history me-2 text-primary"></i>Lượt check-in gần nhất</h2>
+                <div id="recentCheckInList" class="d-flex flex-column gap-2">
+                    @if (Model.RecentCheckIns.Any())
+                    {
+                        @foreach (var item in Model.RecentCheckIns)
+                        {
+                            <div class="border rounded-3 p-2 px-3 d-flex justify-content-between align-items-center small">
+                                <div>
+                                    <div class="fw-bold">@item.AttendeeName <span class="badge badge-soft-primary ms-1">@item.TicketTypeName</span></div>
+                                    <div class="text-muted"><code>@item.TicketCode</code> · Đơn @item.OrderCode</div>
+                                </div>
+                                <div class="text-success fw-semibold text-nowrap">@VietnamTimeHelper.FormatDateTime(item.CheckedInAt)</div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div id="emptyRecentMsg" class="text-muted small">Chưa có lượt check-in nào cho sự kiện này.</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script>
+        (function () {
+            const eventId = "@Model.EventId";
+            const checkInUrl = "@Url.Action("CheckIn", "Organizer")";
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            const payloadInput = document.getElementById("qrPayloadInput");
+            const manualForm = document.getElementById("manualCheckInForm");
+            const resultBox = document.getElementById("checkInResultBox");
+            const resultIcon = document.getElementById("resultIcon");
+            const resultMsg = document.getElementById("resultMessage");
+            const resultMeta = document.getElementById("resultMeta");
+            const checkedInEl = document.getElementById("checkedInCountEl");
+            const totalSoldEl = document.getElementById("totalSoldEl");
+            const progressBar = document.getElementById("checkInProgressBar");
+            const recentList = document.getElementById("recentCheckInList");
+            const cameraStatus = document.getElementById("cameraStatusMsg");
+
+            let isSubmitting = false;
+            let lastScanned = "";
+            let lastScannedAt = 0;
+
+            async function submitQrPayload(qrPayload) {
+                if (!qrPayload || isSubmitting) return;
+                isSubmitting = true;
+
+                try {
+                    const res = await fetch(checkInUrl, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "RequestVerificationToken": token
+                        },
+                        body: JSON.stringify({ eventId: eventId, qrPayload: qrPayload.trim() })
+                    });
+
+                    const data = await res.json();
+                    showResult(data);
+
+                    if (typeof data.totalSold === "number" && typeof data.checkedInCount === "number") {
+                        checkedInEl.textContent = data.checkedInCount;
+                        totalSoldEl.textContent = data.totalSold;
+                        const pct = data.totalSold > 0 ? Math.round(data.checkedInCount * 100 / data.totalSold) : 0;
+                        progressBar.style.width = pct + "%";
+                    }
+
+                    if (data.success) {
+                        prependRecentItem(data);
+                        payloadInput.value = "";
+                    }
+                } catch (err) {
+                    showResult({ success: false, alreadyCheckedIn: false, message: "Lỗi kết nối máy chủ khi check-in." });
+                } finally {
+                    isSubmitting = false;
+                }
+            }
+
+            function showResult(data) {
+                resultBox.classList.remove("d-none", "alert-success", "alert-warning", "alert-danger");
+                if (data.success) {
+                    resultBox.classList.add("alert-success");
+                    resultIcon.className = "bi bi-check-circle-fill fs-4";
+                } else if (data.alreadyCheckedIn) {
+                    resultBox.classList.add("alert-warning");
+                    resultIcon.className = "bi bi-exclamation-triangle-fill fs-4";
+                } else {
+                    resultBox.classList.add("alert-danger");
+                    resultIcon.className = "bi bi-x-octagon-fill fs-4";
+                }
+
+                resultMsg.textContent = data.message || "Có lỗi xảy ra.";
+                const parts = [];
+                if (data.attendeeName) parts.push("Khách: " + data.attendeeName);
+                if (data.ticketTypeName) parts.push("Hạng vé: " + data.ticketTypeName);
+                if (data.ticketCode) parts.push("Mã vé: " + data.ticketCode);
+                if (data.orderCode) parts.push("Đơn: " + data.orderCode);
+                resultMeta.textContent = parts.join(" · ");
+            }
+
+            function prependRecentItem(data) {
+                const emptyMsg = document.getElementById("emptyRecentMsg");
+                if (emptyMsg) emptyMsg.remove();
+
+                const row = document.createElement("div");
+                row.className = "border rounded-3 p-2 px-3 d-flex justify-content-between align-items-center small bg-light";
+                row.innerHTML =
+                    '<div><div class="fw-bold"></div><div class="text-muted"></div></div>' +
+                    '<div class="text-success fw-semibold text-nowrap"></div>';
+
+                const nameDiv = row.children[0].children[0];
+                nameDiv.textContent = (data.attendeeName || "") + " ";
+                const badge = document.createElement("span");
+                badge.className = "badge badge-soft-primary ms-1";
+                badge.textContent = data.ticketTypeName || "";
+                nameDiv.appendChild(badge);
+
+                row.children[0].children[1].textContent = (data.ticketCode || "") + " · Đơn " + (data.orderCode || "");
+                row.children[1].textContent = data.checkedInAt || "Vừa xong";
+
+                recentList.prepend(row);
+            }
+
+            manualForm.addEventListener("submit", function (e) {
+                e.preventDefault();
+                submitQrPayload(payloadInput.value);
+            });
+
+            // Camera QR Scanner (html5-qrcode)
+            const btnStart = document.getElementById("btnStartCamera");
+            const btnStop = document.getElementById("btnStopCamera");
+            let html5Qr = null;
+
+            btnStart.addEventListener("click", async function () {
+                if (typeof Html5Qrcode === "undefined") {
+                    cameraStatus.textContent = "Không tải được thư viện camera. Vui lòng dùng ô nhập mã thủ công bên dưới.";
+                    return;
+                }
+
+                try {
+                    html5Qr = new Html5Qrcode("qrReader");
+                    await html5Qr.start(
+                        { facingMode: "environment" },
+                        { fps: 10, qrbox: { width: 220, height: 220 } },
+                        function (decodedText) {
+                            const now = Date.now();
+                            if (decodedText === lastScanned && now - lastScannedAt < 3000) return;
+                            lastScanned = decodedText;
+                            lastScannedAt = now;
+                            payloadInput.value = decodedText;
+                            submitQrPayload(decodedText);
+                        });
+                    btnStart.disabled = true;
+                    btnStop.disabled = false;
+                    cameraStatus.textContent = "Camera đang hoạt động. Đưa mã QR vào khung hình.";
+                } catch (err) {
+                    cameraStatus.textContent = "Không truy cập được camera (thiết bị không có camera hoặc chưa cấp quyền). Bạn có thể dán chuỗi QR thủ công bên dưới.";
+                }
+            });
+
+            btnStop.addEventListener("click", async function () {
+                if (!html5Qr) return;
+                try {
+                    await html5Qr.stop();
+                    await html5Qr.clear();
+                } catch { }
+                btnStart.disabled = false;
+                btnStop.disabled = true;
+                cameraStatus.textContent = "Đã dừng camera.";
+            });
+        })();
+    </script>
+}
